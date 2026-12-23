@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 220" role="img" aria-labelledby="title desc">
+  <title id="title">Lua UI Craft</title>
+  <desc id="desc">A stylized blue Lua-like knot inside a dark interface panel.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#111827"/>
+      <stop offset="1" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="lua" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#7dd3fc"/>
+      <stop offset="1" stop-color="#6366f1"/>
+    </linearGradient>
+  </defs>
+  <rect width="360" height="220" rx="28" fill="url(#bg)"/>
+  <path d="M45 56h270M45 78h116" stroke="#334155" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="293" cy="67" r="7" fill="#34d399"/>
+  <path d="M83 151c18-42 44-67 78-67 34 0 46 27 20 50-26 23-51-4-28-24 23-20 69-7 95 31" fill="none" stroke="url(#lua)" stroke-width="18" stroke-linecap="round"/>
+  <path d="M70 151h220" stroke="#475569" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="83" cy="151" r="8" fill="#f8fafc"/>
+  <circle cx="248" cy="151" r="8" fill="#f8fafc"/>
+</svg>
