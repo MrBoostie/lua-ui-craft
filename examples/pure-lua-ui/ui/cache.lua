@@ -1,6 +1,10 @@
 -- Write cache in front of a host renderer: forwards a property only when it
--- changes, so an unchanged settled frame costs zero host calls.
+-- changes, so an unchanged settled frame costs zero host calls. `nil` is a
+-- valid value (e.g. clearing a property); it is stored as a sentinel so a
+-- cached nil differs from a property never written.
 local M = {}
+
+local NIL = {}
 
 function M.new(sink)
     return { sink = sink, last = {} }
@@ -12,8 +16,10 @@ function M.set(cache, id, prop, value)
         props = {}
         cache.last[id] = props
     end
-    if props[prop] == value then return false end
-    props[prop] = value
+    local stored = value
+    if stored == nil then stored = NIL end
+    if props[prop] == stored then return false end
+    props[prop] = stored
     cache.sink(id, prop, value)
     return true
 end
