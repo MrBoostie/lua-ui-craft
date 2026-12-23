@@ -1,0 +1,7 @@
+interface:
+  display_name: "Lua UI Craft"
+  short_description: "Build cleaner, faster Lua UIs"
+  brand_color: "#5C7AEA"
+  default_prompt: "Use $lua-ui-craft to design, implement, and test a robust performant Lua UI."
+policy:
+  allow_implicit_invocation: true
