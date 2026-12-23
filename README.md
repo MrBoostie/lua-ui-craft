@@ -6,7 +6,7 @@ The skill lives at [`lua-ui-craft/SKILL.md`](lua-ui-craft/SKILL.md). It teaches 
 
 ## Included example
 
-[`examples/pure-lua-ui/`](examples/pure-lua-ui/) is a tiny host-independent core. It demonstrates deterministic row layout, rectangle hit-testing, clamping, and disabled-button behavior without needing a graphics library. Run it with:
+[`examples/pure-lua-ui/`](examples/pure-lua-ui/) is a tiny host-independent core. It demonstrates deterministic row layout, half-open hit testing, clamping, press/release pointer capture (disabled controls, changed actions, hide mid-press), and a write cache that makes unchanged frames free, all without a graphics library. Run it with:
 
 ```sh
 LUA_BIN=lua5.4 ./tests/run.sh
@@ -27,6 +27,8 @@ These are worth studying for different reasons. The skill does not copy their co
 - [Slab](https://github.com/flamendless/Slab) — a pure-Lua immediate-mode toolkit for LÖVE with runnable examples and debug tooling.
 - [LuaJIT-ImGui](https://github.com/sonoro1234/LuaJIT-ImGui) — a practical FFI binding approach, backend separation, and examples around Dear ImGui.
 - [Dear ImGui bindings list](https://github.com/ocornut/imgui/wiki/Bindings) — a useful map of Lua and LuaJIT binding options.
+- [FFXI Chronicle](https://github.com/jintawk/ffxi-chronicle) — region-grouped window handles, hit rectangles registered during layout, identity-based focus restore, and placeholder space for delayed content.
+- A Windower addon UI guide (Lua 5.1 retained panels) — press/release ownership, request-vs-confirmation feedback, write caching, lifecycle and error boundaries, and fake-renderer leak tests.
 - [awesome-love2d](https://github.com/love2d-community/awesome-love2d) — a broad catalog for finding host libraries without pretending one UI model fits every project.
 
 When extending this skill, add every new source that materially changes its guidance here. Keep links close to the claim they support.

@@ -1,6 +1,6 @@
 ---
 name: lua-ui-craft
-description: Build, review, or refactor Lua/Luau user interfaces with clean state boundaries, deterministic layout, explicit input routing, adapter-friendly rendering, and measurable performance. Use for game UIs, tools, overlays, addons, HUDs, menus, and custom widget systems regardless of engine or framework.
+description: Build, review, rewrite, or debug Lua/Luau user interfaces with clean state boundaries, deterministic layout, safe input ownership, adapter-friendly rendering, and measurable performance. Use for game UIs, addon panels, overlays, HUDs, tool windows, menus, and custom widget systems regardless of engine or framework, including bugs like click-through, stale buttons, flicker, leaks, or per-frame cost.
 ---
 
 # Lua UI Craft
@@ -9,54 +9,93 @@ Use this skill when a Lua UI needs to become easier to reason about, safer to ex
 
 ## Workflow
 
-1. **Identify the host contract.** Record Lua/Luau version, frame callbacks, coordinate space, input callbacks, text/font API, clipping support, and whether rendering is immediate or retained. Do not invent APIs from a familiar engine.
-2. **Choose the UI model.** Use retained mode for persistent trees and accessibility/focus; immediate mode for tools and highly dynamic screens; use a hybrid when a persistent model feeds an immediate renderer. State the choice in the implementation notes.
-3. **Split the frame into phases:** collect input, update model, compute layout, resolve hit/focus/keyboard routing, then render. Rendering must not mutate application state or perform I/O.
-4. **Give interactive elements stable identity.** Prefer explicit IDs derived from domain identity. Never use array position as identity when rows can reorder. Keep focus, hover, pressed, and open/closed state outside paint code.
-5. **Make layout deterministic.** Use one coordinate convention, explicit constraints, and a single rounding policy. Layout should be testable without a graphics context. Cache only when invalidation is clear.
-6. **Keep adapters thin.** Pass a small renderer/input interface into the core. Convert host events once at the boundary; do not scatter host-specific calls across widgets.
-7. **Budget work.** Avoid per-frame table/string creation in hot paths, repeated font measurement, unbounded tree walks, and accidental duplicate draw calls. Measure before optimizing, then document the chosen budget.
-8. **Test behavior without a window.** Cover layout, hit testing, keyboard/gamepad navigation, focus transitions, disabled controls, clipping/scroll boundaries, and stable identity. Add one integration smoke test against the host adapter when possible.
+1. **Read before designing.** Read the target project's entry point, command handler, settings, existing UI, and tests. Prefer the project's existing renderer and widget code over introducing a new one. If several copies of a widget library exist, compare them before porting a control.
+2. **Identify the host contract.** Record Lua/Luau version, frame and tick callbacks, coordinate space and scale, input events (including whether the UI can consume them), text measurement (synchronous or delayed), clipping support, resource create/delete rules, and whether rendering is immediate or retained. Do not invent APIs from a familiar engine.
+3. **Design with real content.** Sketch the busiest view and the smallest useful view using actual long names, counts, and error messages. Decide what the user must see at a glance: what is happening, what they can do next, and why an action is unavailable.
+4. **Choose the UI model.** Retained mode for persistent trees and focus-heavy screens; immediate mode for tools and highly dynamic screens; a hybrid when a persistent model feeds an immediate renderer. State the choice in the implementation notes.
+5. **Split the flow into phases** — collect input, update model, compute layout, resolve hit/focus routing, then render. Rendering must not mutate application state or perform I/O. Keep both directions testable:
+   ```text
+   host data -> snapshot -> view decisions -> panel -> widgets -> renderer adapter
+   typed command or UI action -> shared handler -> validation -> app state
+   ```
+6. **Give interactive elements stable identity.** Derive IDs from domain identity (item ID + action), never array position. Keep focus, hover, pressed, and open/closed state outside paint code.
+7. **Own input explicitly.** Follow the press/release rules below. Most serious UI bugs in game hosts are input-ownership bugs.
+8. **Keep adapters thin and writes minimal.** Pass a small renderer/input interface into the core. Convert host events once at the boundary. Cache the last value sent to the host and skip identical writes.
+9. **Budget work.** Avoid per-frame table/string/closure creation in hot paths, repeated text measurement, unbounded tree walks, and duplicate draw calls. Measure before optimizing, then document the chosen budget.
+10. **Test behavior without a window, then say what remains.** See Testing. Report which checks were offline and which still need the real host.
+
+## Input ownership
+
+- A press inside the UI is **claimed even on blank space**; otherwise the host (camera, character movement, world click) receives it.
+- An owned press creates two obligations: **consume the matching release** even if the UI was hidden or destroyed in between, and **fire only if it is still the same action** — same visible, enabled control, pointer still inside, action key unchanged. Capture `{id, action}` at press time and compare at release.
+- A release whose press happened elsewhere belongs to the original recipient. Pair each mouse button independently.
+- With overlapping windows, route new presses to the topmost eligible window and releases to the press owner.
+- When a control can change meaning (Start becomes Stop), make sure a double-click cannot invoke the replacement.
+- **Disabled means no handler**, not just a grey color. Clear or guard the callback, and recheck eligibility in the shared handler even if the last snapshot said ready.
+- Test controls before drag regions. During drag or resize, preserve the initial grab offset.
+- Text or controller focus is taken explicitly and released on cancel, hide, scene/zone change, and teardown.
+
+## Truthful state
+
+- A click **requests** an action; only the next authoritative observation confirms it. Never show success for a command that may have been refused.
+- Unknown must never look like zero. Distinguish *waiting for data*, *empty after a successful read*, *stale*, *refused*, and *failed*.
+- A transient success message never covers an unresolved error. Stop/cancel stays reachable while something is running.
+- Pair color with a word, marker, or number. Distinguish temporary hover/press from persistent selection. Reserve warning colors for conditions that need attention.
+- Keep the app usable through commands or another path when the UI is hidden or broken.
 
 ## Implementation rules
 
-- Prefer small pure functions for geometry, constraints, navigation, and event decisions.
-- Return explicit results such as `{ clicked = true, changed = false }`; do not hide control flow in callbacks or globals.
-- Treat input as events or a per-frame snapshot. Consume an event at most once and define z-order precedence.
-- Separate **model state** (the user's data), **UI state** (focus, expansion, scroll), and **render data** (rectangles, colors, draw commands).
-- Give every widget a clear ownership rule for state and cleanup. A widget may not silently create a second source of truth.
-- Make disabled, loading, error, and empty states first-class visual states.
-- Clamp scroll offsets and numeric input at the boundary; validate text and external data before it reaches widgets.
-- Prefer a command list or renderer interface when it makes testing and batching possible.
-- Use local variables and module returns. Avoid mutable module-level singleton state unless the host explicitly requires it.
-- When compatibility matters, write for the declared Lua version instead of relying on Lua 5.4 conveniences.
+- Prefer small pure functions for geometry, constraints, navigation, and view decisions (snapshot + time -> labels, actions, reasons).
+- Return explicit results such as `{ consumed = true, clicked = false }`; do not hide control flow in callbacks or globals.
+- Separate **model state** (the user's data), **UI state** (focus, page, scroll, compact mode), and **render data** (rectangles, colors, draw commands). Do not save game/app state into UI preferences.
+- Give every host resource exactly one owner. Create once, retain handles, update values and visibility, delete exactly once, and clear references. Avoid duplicate event registration on reopen.
+- Rebind a callback only when its action key changes, not on every refresh.
+- Separate user visibility preference from temporary suppression (loading, cutscene, zoning). Hidden UIs do no expensive reads and intercept no new input.
+- Wrap UI entry points in an error boundary (`pcall`/`xpcall`): report once, stop the repeating failure, clean up partial resources, keep core logic working, and offer a tested reset.
+- Clamp window position against the current resolution on load, move, resize, and resolution change; provide a reset-position command. Save on drag completion, not every frame.
+- Validate text and external data before it reaches widgets. Clamp scroll offsets and numeric input at the boundary.
+
+## Lua pitfalls in UI code
+
+- `value or default` turns a saved `false` into the default. Use `if value == nil then value = default end` for booleans and keep "explicitly off" distinct from "missing".
+- `cond and a or b` returns `b` when `a` is `false`/`nil`.
+- `#t` is undefined for tables with holes; track counts explicitly for sparse row pools.
+- `string.sub` truncates bytes, not characters; shortening a label can split a multibyte (UTF-8 or host-encoded) character. Truncate on character boundaries.
+- Closures and string concatenation inside per-frame draw code allocate; hoist them or cache formatted strings by value.
+- Lua 5.1 lacks `goto`, and both 5.1 and default LuaJIT lack integer division `//`, the `utf8` library, and `table.unpack` (use `unpack`). Write for the declared version.
+- Avoid mutable module-level singleton state unless the host requires it; it survives reloads in some hosts and leaks between instances in others.
 
 ## Performance checklist
 
 Before calling a UI “fast,” inspect:
 
+- host writes on an unchanged settled frame (target: zero);
 - allocations and temporary strings per frame;
 - layout invalidation frequency and repeated text measurement;
 - number and ordering of draw calls, state changes, and clip changes;
-- input hit-test scope (topmost-first, spatially indexed, or bounded by viewport);
-- list virtualization/pooling for large collections;
+- hit-test scope (topmost-first, viewport-bounded);
+- list virtualization or a fixed row pool for large collections;
+- refresh cadence chosen by how fast the user needs each piece of information, with pointer feedback kept immediate and expensive reads (inventory scans, file I/O) on slower intervals;
 - texture/font lifetime and cache eviction;
-- behavior when the UI is hidden, minimized, or off-screen.
+- cost when hidden, minimized, or off-screen.
 
-Do not cargo-cult immediate mode or retained mode. The right question is whether the chosen state and invalidation model matches the screen's change rate and host API.
+Do not cargo-cult immediate or retained mode. The right question is whether the state and invalidation model matches the screen's change rate and host API.
 
-## Testing pattern
+## Testing
 
-Start with the dependency-free example in `examples/pure-lua-ui/`. Run its test file with the target Lua interpreter. For a real project, keep the same shape:
+Start with the dependency-free example in `examples/pure-lua-ui/` (layout, half-open hit testing, press/release capture, write cache). Keep the same shape in a real project:
 
 ```lua
-local layout = require("ui.layout")
-local result = layout.row({ 20, 30 }, 100, 4)
-assert(result[1].x == 0 and result[2].x == 24)
+local p, s = interaction.new_pointer(), surface()
+interaction.press(p, s, 5, 5)
+s.controls[1].action = "stop"           -- meaning changed mid-press
+assert(not interaction.release(p, s, 5, 5).clicked)
 ```
 
-Test contracts, not implementation details. A useful test name describes an observable rule: `disabled_button_never_clicks`, `reordered_rows_keep_focus`, or `scroll_offset_is_clamped`. If the host cannot be run in CI, mock only the adapter and keep the core tests real.
+Name tests after observable rules: `disabled_control_never_clicks`, `hidden_mid_press_still_consumes_release`, `reordered_rows_keep_focus`, `unchanged_frame_makes_zero_host_writes`. If the host cannot run in CI, fake only the adapter and keep the core real. A good fake renderer tracks live resources and fails on duplicate creation, writes after deletion, and leaks after repeated open/close/reset/unload. Drive real event sequences, not handler calls.
+
+Offline tests cannot prove real font spacing, draw order, contrast, input alignment, or camera behavior. When done, report the tests run, the in-host checks still pending, and how to reopen or reset the UI.
 
 ## Reference routing
 
-Read [patterns.md](references/patterns.md) when choosing a UI model, designing invalidation, or reviewing performance. Inspect the runnable example when you need a concrete pure-Lua contract. The repository README records the external projects and documentation used while shaping this skill; link any additional source you learn from in the README of the project being built.
+Read [patterns.md](references/patterns.md) when choosing a UI model, designing invalidation, scaling geometry, scrolling, restoring focus, rewriting an existing UI, or reviewing performance. Inspect the runnable example for a concrete pure-Lua contract. The repository README records the external projects and documentation used while shaping this skill; link any additional source you learn from in the README of the project being built.
