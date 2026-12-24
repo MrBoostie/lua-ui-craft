@@ -23,10 +23,12 @@ Lua UI Craft is an agent skill for designing, implementing, reviewing, and testi
 - choosing immediate, retained, or hybrid UI intentionally;
 - separating model state, UI state, layout, interaction, and rendering;
 - stable widget identity when rows reorder;
+- press/release input ownership that prevents click-through and stale actions;
+- truthful request-vs-confirmation feedback and explicit loading/error states;
 - thin host adapters and testable pure geometry;
 - invalidation scopes that do not repaint the universe on mouse movement;
 - focus, modal capture, clipping, scrolling, and disabled-state contracts;
-- practical performance checks for allocations, measurement, batching, and list virtualization.
+- practical performance checks for allocations, measurement, batching, host writes, and list virtualization.
 
 ## Install / use
 
@@ -40,7 +42,7 @@ Use $lua-ui-craft to refactor this Lua HUD so input routing is explicit, rows ke
 
 ## Runnable contract example
 
-[`examples/pure-lua-ui/`](examples/pure-lua-ui/) is deliberately tiny and host-independent. It demonstrates deterministic row layout, rectangle hit-testing, clamping, and disabled-button behavior without a graphics library.
+[`examples/pure-lua-ui/`](examples/pure-lua-ui/) is deliberately tiny and host-independent. It demonstrates deterministic row layout, half-open hit testing, clamping, press/release pointer capture (including disabled controls, changed actions, and hide-mid-press), and a write cache that makes unchanged frames free.
 
 ```sh
 LUA_BIN=lua5.4 ./tests/run.sh
@@ -72,6 +74,8 @@ These are worth studying for different reasons. The skill does not copy their co
 - [Slab](https://github.com/flamendless/Slab) — a pure-Lua immediate-mode toolkit for LÖVE with runnable examples and debug tooling.
 - [LuaJIT-ImGui](https://github.com/sonoro1234/LuaJIT-ImGui) — a practical FFI binding approach, backend separation, and examples around Dear ImGui.
 - [Dear ImGui bindings list](https://github.com/ocornut/imgui/wiki/Bindings) — a useful map of Lua and LuaJIT binding options.
+- [FFXI Chronicle](https://github.com/jintawk/ffxi-chronicle) — region-grouped window handles, hit rectangles registered during layout, identity-based focus restore, and placeholder space for delayed content.
+- A Windower addon UI guide (Lua 5.1 retained panels; private, not published, so no link) — press/release ownership, request-vs-confirmation feedback, write caching, lifecycle and error boundaries, and fake-renderer leak tests.
 - [awesome-love2d](https://github.com/love2d-community/awesome-love2d) — a broad catalog for finding host libraries without pretending one UI model fits every project.
 
 When extending this skill, add every new source that materially changes its guidance here. Keep links close to the claim they support.
