@@ -3,9 +3,9 @@ local M = {}
 
 -- Pointer capture. Activation needs a press and a release on the same visible,
 -- enabled control whose action did not change in between. A press inside the
--- surface is always claimed (even on blank space), and the matching release is
--- always consumed, so the host never receives half of a click. Each button is
--- captured independently; `button` defaults to 1.
+-- interactive surface is claimed even on blank space. Always consume the matching
+-- release so the host never receives half a click. Each button is captured
+-- independently. `button` defaults to 1.
 function M.new_pointer()
     return { owners = {} }
 end
@@ -26,7 +26,7 @@ end
 
 function M.press(pointer, surface, x, y, button)
     button = button or 1
-    if surface.hidden or not layout.contains(surface, x, y) then
+    if surface.hidden or surface.pass_through or not layout.contains(surface, x, y) then
         return { consumed = false }
     end
     local target = hit(surface.controls, x, y)
@@ -46,7 +46,7 @@ function M.release(pointer, surface, x, y, button)
 
     local c = owner.id and not owner.cancelled and find(surface.controls, owner.id)
     local clicked = c ~= nil and c ~= false
-        and not surface.hidden and not c.hidden and not c.disabled
+        and not surface.hidden and not surface.pass_through and not c.hidden and not c.disabled
         and c.action ~= nil and c.action == owner.action
         and layout.contains(c, x, y)
     return {
@@ -55,8 +55,8 @@ function M.release(pointer, surface, x, y, button)
     }
 end
 
--- Hiding or destroying mid-press: keep ownership so every owed release is still
--- consumed, but make sure nothing fires. Cancels all buttons.
+-- Call on hide, teardown or entry into pass-through mode. Cancel all buttons
+-- without losing ownership, even if the surface is interactive again by release.
 function M.cancel(pointer)
     for _, owner in pairs(pointer.owners) do owner.cancelled = true end
 end

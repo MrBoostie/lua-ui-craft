@@ -28,6 +28,7 @@ Lua UI Craft is an agent skill for designing, implementing, reviewing, and testi
 - thin host adapters and testable pure geometry;
 - invalidation scopes that do not repaint the universe on mouse movement;
 - focus, modal capture, clipping, scrolling, and disabled-state contracts;
+- [graphical HUDs and planning panels](lua-ui-craft/references/graphical-huds.md) with resizable artwork, accurate gauges, sample data for setup and actionable status grids;
 - practical performance checks for allocations, measurement, batching, host writes, and list virtualization.
 
 ## Install / use
@@ -42,7 +43,7 @@ Use $lua-ui-craft to refactor this Lua HUD so input routing is explicit, rows ke
 
 ## Runnable contract example
 
-[`examples/pure-lua-ui/`](examples/pure-lua-ui/) is deliberately tiny and host-independent. It demonstrates deterministic row layout, half-open hit testing, clamping, press/release pointer capture (including disabled controls, changed actions, and hide-mid-press), and a write cache that makes unchanged frames free.
+[`examples/pure-lua-ui/`](examples/pure-lua-ui/) is deliberately tiny and host-independent. It demonstrates deterministic layout, half-open hit testing, clamping, pointer capture across visibility and click-through changes, and a write cache for unchanged frames. [`gauge.lua`](examples/pure-lua-ui/ui/gauge.lua) turns counts and single-hit thresholds into display states and pixel widths, then splits a bar into caps and a center.
 
 ```sh
 LUA_BIN=lua5.4 ./tests/run.sh
@@ -78,6 +79,19 @@ These are worth studying for different reasons. The skill does not copy their co
 - A Windower addon UI guide (Lua 5.1 retained panels; private, not published, so no link) — press/release ownership, request-vs-confirmation feedback, write caching, lifecycle and error boundaries, and fake-renderer leak tests.
 - [awesome-love2d](https://github.com/love2d-community/awesome-love2d) — a broad catalog for finding host libraries without pretending one UI model fits every project.
 
+### FFXI Lua interfaces
+
+These examples came from the [FFXI addon landscape](https://github.com/MrBoostie/ffxi-addon-landscape) and GitHub searches. The links point to the implementations behind the [HUD guide](lua-ui-craft/references/graphical-huds.md).
+
+| Addon | What to study |
+| --- | --- |
+| [Mistglass](https://github.com/redhairss/mistglass/blob/25c9606438b6d1c2220276948512089609cc4089/docs/hud.png) | Compare the HUD preview with the [nine-slice panel and skin fallback](https://github.com/redhairss/mistglass/blob/25c9606438b6d1c2220276948512089609cc4089/addon/mistglass/mist/lib.lua#L21-L65) and [screen anchors](https://github.com/redhairss/mistglass/blob/25c9606438b6d1c2220276948512089609cc4089/addon/mistglass/mist/layout.lua#L76-L92). |
+| [EnemyHUD](https://github.com/Grimdarts/EnemyHUD/blob/b146c5fde5ba2be6ad6fbfab88e115dc99eb3003/EnemyHUD.lua#L82-L101) | Rounded caps shrink as a bar empties. A [separate damage trail](https://github.com/Grimdarts/EnemyHUD/blob/b146c5fde5ba2be6ad6fbfab88e115dc99eb3003/EnemyHUD.lua#L531-L550) shows recent loss behind current HP. |
+| [Omen](https://github.com/linktri3363/Omen/blob/acf88b51e8d1d5e09962eb215020d6c8f87dbb7a/Omen.lua#L232-L324) | The same objective rows handle sample and live data, with proportional counts and binary single-hit goals. |
+| [VanaRange](https://github.com/Hexxys/VanaRange/blob/601b99046272c973dc33283d2c73c06b2ce8f72c/vrprofiles.lua#L54-L75) | Range decisions stay immediate while the marker smooths within a state. The [HUD](https://github.com/Hexxys/VanaRange/blob/601b99046272c973dc33283d2c73c06b2ce8f72c/vrhud.lua#L77-L154) labels demo readings and supports a click-through lock. |
+| [Codex World Time](https://github.com/Kalrir/Codex/blob/f308a3295afb56aa5df65504324f4ac0ddefface/WorldTime.lua#L584-L675) | An eight-icon day strip caches geometry, rejects gaps on hover and [falls back to short names](https://github.com/Kalrir/Codex/blob/f308a3295afb56aa5df65504324f4ac0ddefface/WorldTime.lua#L882-L948) for missing icons. |
+| [Forge](https://github.com/linktri3363/Forge/blob/00f671401a431ea82bfaad8df03453ab34a96c37/ui.lua#L309-L365) | The equipment grid keeps selection distinct from readiness. Its [shopping list](https://github.com/linktri3363/Forge/blob/00f671401a431ea82bfaad8df03453ab34a96c37/planner.lua#L115-L141) totals shared materials before checking stock. |
+
 When extending this skill, add every new source that materially changes its guidance here. Keep links close to the claim they support.
 
 ## Project map
@@ -87,7 +101,9 @@ lua-ui-craft/
 ├── lua-ui-craft/             # installable agent skill
 │   ├── SKILL.md              # workflow and guardrails
 │   ├── agents/openai.yaml    # UI metadata
-│   └── references/patterns.md
+│   └── references/
+│       ├── patterns.md
+│       └── graphical-huds.md
 ├── examples/pure-lua-ui/     # framework-free Lua contract example
 ├── tests/run.sh              # tiny test entrypoint
 └── .github/workflows/test.yml

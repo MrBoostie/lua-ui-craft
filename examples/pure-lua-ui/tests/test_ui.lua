@@ -3,6 +3,7 @@ package.path = "./?.lua;./?/init.lua;" .. package.path
 local layout = require("ui.layout")
 local interaction = require("ui.interaction")
 local cache = require("ui.cache")
+local gauge = require("ui.gauge")
 
 local failures, count = 0, 0
 local function test(name, fn)
@@ -35,6 +36,38 @@ test("value_is_clamped", function()
     check(layout.clamp(12, 0, 10) == 10)
 end)
 
+test("counts_round_to_pixels_but_reserve_the_last_one_for_completion", function()
+    local state, width = gauge.objective("count", 4, 6, 20)
+    check(state == "progress" and width == 13)
+    state, width = gauge.objective("count", 99, 100, 20)
+    check(state == "progress" and width == 19)
+    state, width = gauge.objective("count", 101, 100, 20)
+    check(state == "met" and width == 20)
+end)
+
+test("single_hit_threshold_has_no_partial_fill", function()
+    local state, width = gauge.objective("threshold", 14999, 15000, 20)
+    check(state == "unmet" and width == 0)
+    state, width = gauge.objective("threshold", 15000, 15000, 20)
+    check(state == "met" and width == 20)
+end)
+
+test("unknown_goal_is_distinct_from_zero_progress", function()
+    local state, width = gauge.objective("count", 4, nil, 20)
+    check(state == "unknown" and width == nil)
+    state, width = gauge.objective("count", 0, 6, 20)
+    check(state == "progress" and width == 0)
+end)
+
+test("bar_caps_fit_even_a_one_pixel_fill", function()
+    for width = 0, 20 do
+        local left, middle, right = gauge.slices(width, 4)
+        check(left == right and left >= 0 and left <= 4 and left % 1 == 0)
+        check(middle >= 0 and left + middle + right == width)
+        check(left == 4 or middle <= 1, "caps shrank before the center ran out")
+    end
+end)
+
 local function surface()
     return {
         x = 0, y = 0, width = 100, height = 40,
@@ -62,6 +95,33 @@ test("press_outside_is_passed_through", function()
     local s, p = surface(), interaction.new_pointer()
     check(not interaction.press(p, s, 150, 5).consumed)
     check(not interaction.release(p, s, 5, 5).consumed, "release belongs to the original recipient")
+end)
+
+test("passive_hud_leaves_both_events_to_the_host", function()
+    local s, p = surface(), interaction.new_pointer()
+    s.pass_through = true
+    check(not interaction.press(p, s, 5, 5).consumed)
+    s.pass_through = false
+    check(not interaction.release(p, s, 5, 5).consumed)
+end)
+
+test("release_over_passive_hud_still_belongs_to_the_press_owner", function()
+    local s, p = surface(), interaction.new_pointer()
+    check(interaction.press(p, s, 5, 5).consumed)
+    s.pass_through = true
+    local r = interaction.release(p, s, 5, 5)
+    check(r.consumed and not r.clicked)
+end)
+
+test("locking_hud_mid_press_cancels_even_if_unlocked_before_release", function()
+    local s, p = surface(), interaction.new_pointer()
+    interaction.press(p, s, 5, 5)
+    s.pass_through = true
+    interaction.cancel(p)
+    check(not interaction.press(p, s, 60, 30, 2).consumed)
+    s.pass_through = false
+    local r = interaction.release(p, s, 5, 5)
+    check(r.consumed and not r.clicked)
 end)
 
 test("release_outside_control_does_not_click", function()
