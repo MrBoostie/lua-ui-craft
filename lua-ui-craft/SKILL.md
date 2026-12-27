@@ -26,7 +26,7 @@ Use this skill when a Lua UI needs to become easier to reason about, safer to ex
 
 ## Input ownership
 
-- A press inside the UI is **claimed even on blank space**; otherwise the host (camera, character movement, world click) receives it.
+- An interactive surface **claims presses even on blank space** to prevent accidental world clicks. Skip explicitly passive, click-through overlays when routing new presses and wheel events. When switching to passive mode, cancel pending actions and keep ownership of any releases still owed.
 - An owned press creates two obligations: **consume the matching release** even if the UI was hidden or destroyed in between, and **fire only if it is still the same action** — same visible, enabled control, pointer still inside, action key unchanged. Capture `{id, action}` at press time and compare at release.
 - A release whose press happened elsewhere belongs to the original recipient. Pair each mouse button independently.
 - With overlapping windows, route new presses to the topmost eligible window and releases to the press owner.
@@ -83,7 +83,7 @@ Do not cargo-cult immediate or retained mode. The right question is whether the 
 
 ## Testing
 
-Start with the dependency-free example in `examples/pure-lua-ui/` (layout, half-open hit testing, press/release capture, write cache). Keep the same shape in a real project:
+Start with the dependency-free example in `examples/pure-lua-ui/` (layout, gauge geometry, half-open hit testing, press/release capture, write cache). Keep the same shape in a real project:
 
 ```lua
 local p, s = interaction.new_pointer(), surface()
@@ -97,5 +97,7 @@ Name tests after observable rules: `disabled_control_never_clicks`, `hidden_mid_
 Offline tests cannot prove real font spacing, draw order, contrast, input alignment, or camera behavior. When done, report the tests run, the in-host checks still pending, and how to reopen or reset the UI.
 
 ## Reference routing
+
+Read [graphical-huds.md](references/graphical-huds.md) for resizable skins, layered gauges, icon strips, HUD placement and preview modes, or grids that turn status into a plan.
 
 Read [patterns.md](references/patterns.md) when choosing a UI model, designing invalidation, scaling geometry, scrolling, restoring focus, rewriting an existing UI, or reviewing performance. Inspect the runnable example for a concrete pure-Lua contract. The repository README records the external projects and documentation used while shaping this skill; link any additional source you learn from in the README of the project being built.
