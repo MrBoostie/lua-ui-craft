@@ -75,6 +75,10 @@ These are worth studying for different reasons. The skill does not copy their co
 - [Slab](https://github.com/flamendless/Slab) — a pure-Lua immediate-mode toolkit for LÖVE with runnable examples and debug tooling.
 - [LuaJIT-ImGui](https://github.com/sonoro1234/LuaJIT-ImGui) — a practical FFI binding approach, backend separation, and examples around Dear ImGui.
 - [Dear ImGui bindings list](https://github.com/ocornut/imgui/wiki/Bindings) — a useful map of Lua and LuaJIT binding options.
+- [LUIS](https://github.com/SiENcE/luis) — grid and flex layout, layered dispatch, themes, focus handling, and a radial dialogue wheel in LÖVE.
+- [lite](https://github.com/rxi/lite) — a polished Lua application with retained views, event propagation, keyboard focus, styling, and plugin boundaries.
+- [Enoria](https://github.com/alexmercier25/Enoria) — declarative Luau composition with a store/observer boundary, render pass, and scroll/page widgets.
+- [Basalt](https://github.com/tintedslug/Basalt) — a dense single-file Luau panel with tabs, themes, config persistence, toasts, and explicit teardown; useful as both a visual reference and a lifecycle review target.
 - [FFXI Chronicle](https://github.com/jintawk/ffxi-chronicle) — region-grouped window handles, hit rectangles registered during layout, identity-based focus restore, and placeholder space for delayed content.
 - A Windower addon UI guide (Lua 5.1 retained panels; private, not published, so no link) — press/release ownership, request-vs-confirmation feedback, write caching, lifecycle and error boundaries, and fake-renderer leak tests.
 - [awesome-love2d](https://github.com/love2d-community/awesome-love2d) — a broad catalog for finding host libraries without pretending one UI model fits every project.
@@ -93,6 +97,8 @@ These examples came from the [FFXI addon landscape](https://github.com/MrBoostie
 | [Forge](https://github.com/linktri3363/Forge/blob/00f671401a431ea82bfaad8df03453ab34a96c37/ui.lua#L309-L365) | The equipment grid keeps selection distinct from readiness. Its [shopping list](https://github.com/linktri3363/Forge/blob/00f671401a431ea82bfaad8df03453ab34a96c37/planner.lua#L115-L141) totals shared materials before checking stock. |
 
 When extending this skill, add every new source that materially changes its guidance here. Keep links close to the claim they support.
+
+The non-FFXI sources above reinforce four portable rules: make retained ownership explicit, use painted geometry as the only hit geometry, keep dense-panel feedback durable rather than toast-only, and treat host resources/observers as owned lifecycles. They are references for patterns, not dependencies or code to copy.
 
 ## Project map
 

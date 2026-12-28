@@ -13,16 +13,17 @@ Use this skill when a Lua UI needs to become easier to reason about, safer to ex
 2. **Identify the host contract.** Record Lua/Luau version, frame and tick callbacks, coordinate space and scale, input events (including whether the UI can consume them), text measurement (synchronous or delayed), clipping support, resource create/delete rules, and whether rendering is immediate or retained. Do not invent APIs from a familiar engine.
 3. **Design with real content.** Sketch the busiest view and the smallest useful view using actual long names, counts, and error messages. Decide what the user must see at a glance: what is happening, what they can do next, and why an action is unavailable.
 4. **Choose the UI model.** Retained mode for persistent trees and focus-heavy screens; immediate mode for tools and highly dynamic screens; a hybrid when a persistent model feeds an immediate renderer. State the choice in the implementation notes.
-5. **Split the flow into phases** — collect input, update model, compute layout, resolve hit/focus routing, then render. Rendering must not mutate application state or perform I/O. Keep both directions testable:
+5. **Choose the screen shell.** For a retained or hybrid panel, assign ownership before adding widgets: the root owns the tree and global dispatch, the panel owns presentation state, and each widget owns its geometry, focus target, logical resource IDs, and teardown requests. The renderer adapter owns native handles and destruction. For a declarative UI, keep the store and reconciliation boundary explicit; do not let a widget silently become application state.
+6. **Split the flow into phases** — collect input, update model, compute layout, resolve hit/focus routing, then render. Rendering must not mutate application state or perform I/O. Keep both directions testable:
    ```text
    host data -> snapshot -> view decisions -> panel -> widgets -> renderer adapter
    typed command or UI action -> shared handler -> validation -> app state
    ```
-6. **Give interactive elements stable identity.** Derive IDs from domain identity (item ID + action), never array position. Keep focus, hover, pressed, and open/closed state outside paint code.
-7. **Own input explicitly.** Follow the press/release rules below. Most serious UI bugs in game hosts are input-ownership bugs.
-8. **Keep adapters thin and writes minimal.** Pass a small renderer/input interface into the core. Convert host events once at the boundary. Cache the last value sent to the host and skip identical writes.
-9. **Budget work.** Avoid per-frame table/string/closure creation in hot paths, repeated text measurement, unbounded tree walks, and duplicate draw calls. Measure before optimizing, then document the chosen budget.
-10. **Test behavior without a window, then say what remains.** See Testing. Report which checks were offline and which still need the real host.
+7. **Give interactive elements stable identity.** Derive IDs from domain identity (item ID + action), never array position. Keep focus, hover, pressed, and open/closed state outside paint code.
+8. **Own input explicitly.** Follow the press/release rules below. Most serious UI bugs in game hosts are input-ownership bugs.
+9. **Keep adapters thin and writes minimal.** Pass a small renderer/input interface into the core. Convert host events once at the boundary. Cache the last value sent to the host and skip identical writes.
+10. **Budget work.** Avoid per-frame table/string/closure creation in hot paths, repeated text measurement, unbounded tree walks, and duplicate draw calls. Measure before optimizing, then document the chosen budget.
+11. **Test behavior without a window, then say what remains.** See Testing. Report which checks were offline and which still need the real host.
 
 ## Input ownership
 
@@ -34,6 +35,8 @@ Use this skill when a Lua UI needs to become easier to reason about, safer to ex
 - **Disabled means no handler**, not just a grey color. Clear or guard the callback, and recheck eligibility in the shared handler even if the last snapshot said ready.
 - Test controls before drag regions. During drag or resize, preserve the initial grab offset.
 - Text or controller focus is taken explicitly and released on cancel, hide, scene/zone change, and teardown.
+- For radial or segmented controls, generate segment geometry once from the same model used to paint it. Use that geometry for hit testing, hover, and keyboard/controller focus; do not approximate a wedge with a rectangular target.
+- When a compound control has an alternate input path (keyboard, controller, search, or command), keep it available when the pointer is hidden or the control is click-through.
 
 ## Truthful state
 
@@ -42,18 +45,22 @@ Use this skill when a Lua UI needs to become easier to reason about, safer to ex
 - A transient success message never covers an unresolved error. Stop/cancel stays reachable while something is running.
 - Pair color with a word, marker, or number. Distinguish temporary hover/press from persistent selection. Reserve warning colors for conditions that need attention.
 - Keep the app usable through commands or another path when the UI is hidden or broken.
+- Dense panels should expose a stable summary, the next actionable control, and a feedback region. Do not make a toast the only record of a save, load, reset, or destructive action.
+- Persistence controls are a request flow: validate input, report pending work if it is asynchronous, distinguish created/overwritten/loaded/failed, and require explicit confirmation before deletion or overwrite when data loss is possible.
 
 ## Implementation rules
 
 - Prefer small pure functions for geometry, constraints, navigation, and view decisions (snapshot + time -> labels, actions, reasons).
 - Return explicit results such as `{ consumed = true, clicked = false }`; do not hide control flow in callbacks or globals.
 - Separate **model state** (the user's data), **UI state** (focus, page, scroll, compact mode), and **render data** (rectangles, colors, draw commands). Do not save game/app state into UI preferences.
-- Give every host resource exactly one owner. Create once, retain handles, update values and visibility, delete exactly once, and clear references. Avoid duplicate event registration on reopen.
+- Give every logical resource exactly one owner. A widget owns its logical resource IDs and requests release during teardown; the renderer adapter owns native handles, shared-resource reference counts, host writes, and actual destruction. Create once, update values and visibility, release exactly once, and clear references. Avoid duplicate event registration on reopen.
 - Rebind a callback only when its action key changes, not on every refresh.
 - Separate user visibility preference from temporary suppression (loading, cutscene, zoning). Hidden UIs do no expensive reads and intercept no new input.
 - Wrap UI entry points in an error boundary (`pcall`/`xpcall`): report once, stop the repeating failure, clean up partial resources, keep core logic working, and offer a tested reset.
 - Clamp window position against the current resolution on load, move, resize, and resolution change; provide a reset-position command. Save on drag completion, not every frame.
 - Validate text and external data before it reaches widgets. Clamp scroll offsets and numeric input at the boundary.
+- Stop event propagation deliberately. A child that handles a click should return `consumed = true`; a parent should not invoke its fallback action merely because a descendant exists.
+- On teardown, cancel gestures and pending callbacks before deleting host objects. Unregister observers once, clear references, and make a second teardown a harmless no-op.
 
 ## Lua pitfalls in UI code
 
