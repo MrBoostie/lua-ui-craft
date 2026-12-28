@@ -21,6 +21,15 @@ A practical layering for a retained panel:
 3. **Panel** owns presentation state: tab, page, focus, compact mode, temporary feedback. It creates controls once and refreshes values and visibility.
 4. **Widgets** own resource names, textures, measured text, geometry, hit tests, capture, and deletion.
 
+For a desktop-style or dense game panel, make the ownership visible in the code:
+
+- The **root** owns the child tree, global modal stack, and top-level event dispatch. It stops propagation when a child consumes an event.
+- The **panel** owns tabs, selected IDs, scroll offsets, compact mode, pending feedback, and other presentation state. It does not own the application's inventory, job, or account data.
+- A **widget** owns its host handles and local geometry. Its `destroy` path unregisters callbacks before releasing handles, and a repeated destroy is safe.
+- A **store/observer boundary** owns reconciliation. Observers receive a snapshot or event payload; they do not reach into renderer objects or mutate the model during paint.
+
+This structure makes a UI portable between a custom renderer, a retained toolkit, and a declarative host without allowing host objects to become accidental state.
+
 ## Screen regions
 
 A control panel usually stabilizes into four regions. Keep each in the same place across modes so the eye does not have to search.
@@ -66,6 +75,28 @@ Resolve interaction in this order unless the host has a stronger convention:
 4. background navigation or dismissal.
 
 Activation is press **and** release on the same unchanged control. Define it once and keep it consistent across controls.
+
+### Radial and compound controls
+
+For a wheel, segmented selector, icon rail, or other compound control:
+
+1. Compute the visible segments from stable item IDs, the center, radius, gap, and angle range.
+2. Store the resulting geometry in render data and use it for paint, pointer hit testing, hover labels, and focus order.
+3. Reject the center hole, outer dead zone, and angular gaps explicitly. Never let a gap fall through to the world or a background button.
+4. Give keyboard/controller users a deterministic order and a readable selected state. Pointer position alone is not an accessible focus model.
+5. If the item set changes while pressed, consume the release but do not activate a different segment.
+
+The same rule applies to grids and icon strips: the rectangles or segments that are painted are the only actionable targets.
+
+### Dense panels and feedback
+
+Use a stable shell for settings, dashboards, inspectors, and configuration-heavy tools:
+
+```text
+title/context -> summary/status -> body/controls -> action + feedback
+```
+
+Keep the summary visible in compact mode. Put the next useful action beside the state it changes. Treat toasts as transient reinforcement, not the source of truth: persistent results belong in the panel, command output, or an activity/history view. For save/load/delete flows, expose pending, success, refusal, and failure as distinct states and preserve a recoverable path after an error.
 
 ## Focus and reorder
 
