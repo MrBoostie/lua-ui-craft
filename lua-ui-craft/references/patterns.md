@@ -25,7 +25,7 @@ For a desktop-style or dense game panel, make the ownership visible in the code:
 
 - The **root** owns the child tree, global modal stack, and top-level event dispatch. It stops propagation when a child consumes an event.
 - The **panel** owns tabs, selected IDs, scroll offsets, compact mode, pending feedback, and other presentation state. It does not own the application's inventory, job, or account data.
-- A **widget** owns its host handles and local geometry. Its `destroy` path unregisters callbacks before releasing handles, and a repeated destroy is safe.
+- A **widget** owns logical resource IDs, local geometry, and the request to release what it acquired. The renderer adapter owns native handles and shared-resource lifetime; its release path unregisters callbacks before destroying handles, and a repeated release is safe.
 - A **store/observer boundary** owns reconciliation. Observers receive a snapshot or event payload; they do not reach into renderer objects or mutate the model during paint.
 
 This structure makes a UI portable between a custom renderer, a retained toolkit, and a declarative host without allowing host objects to become accidental state.
@@ -82,9 +82,9 @@ For a wheel, segmented selector, icon rail, or other compound control:
 
 1. Compute the visible segments from stable item IDs, the center, radius, gap, and angle range.
 2. Store the resulting geometry in render data and use it for paint, pointer hit testing, hover labels, and focus order.
-3. Reject the center hole, outer dead zone, and angular gaps explicitly. Never let a gap fall through to the world or a background button.
+3. On an interactive surface, reject the center hole, outer dead zone, and angular gaps explicitly while still consuming the press and matching release. Never let an interactive gap fall through to the world or a background button. On a passive/click-through surface, let new presses pass through.
 4. Give keyboard/controller users a deterministic order and a readable selected state. Pointer position alone is not an accessible focus model.
-5. If the item set changes while pressed, consume the release but do not activate a different segment.
+5. If the item set changes while pressed, consume the release but do not activate a different segment. A passive surface still consumes releases for presses it already owned.
 
 The same rule applies to grids and icon strips: the rectangles or segments that are painted are the only actionable targets.
 

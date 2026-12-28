@@ -4,6 +4,7 @@ local layout = require("ui.layout")
 local interaction = require("ui.interaction")
 local cache = require("ui.cache")
 local gauge = require("ui.gauge")
+local radial = require("ui.radial")
 
 local failures, count = 0, 0
 local function test(name, fn)
@@ -193,6 +194,59 @@ test("cancel_covers_every_held_button", function()
     check(not interaction.release(p, s, 5, 5, 1).clicked)
     local r = interaction.release(p, s, 5, 5, 2)
     check(r.consumed and not r.clicked)
+end)
+
+local function radial_surface(items)
+    return {
+        x = 50, y = 50, outer_radius = 30,
+        segments = radial.layout(items, 50, 50, 10, 30, -math.pi / 2, math.pi / 12),
+    }
+end
+
+test("interactive_radial_gap_is_consumed_without_selecting", function()
+    local wheel, pointer = radial_surface({
+        { id = "a", action = "alpha" },
+        { id = "b", action = "beta" },
+    }), radial.new_pointer()
+    local gap = radial.press(pointer, wheel, 50, 20)
+    check(gap.consumed and gap.target == nil, "interactive wheel must own its gap")
+    local release = radial.release(pointer, wheel, 50, 20)
+    check(release.consumed and not release.clicked, "gap must not activate a segment")
+end)
+
+test("passive_radial_leaves_new_press_to_host", function()
+    local wheel, pointer = radial_surface({
+        { id = "a", action = "alpha" },
+        { id = "b", action = "beta" },
+    }), radial.new_pointer()
+    wheel.pass_through = true
+    check(not radial.press(pointer, wheel, 71, 50).consumed)
+    check(not radial.release(pointer, wheel, 71, 50).consumed)
+end)
+
+test("passive_radial_still_consumes_release_it_already_owns", function()
+    local wheel, pointer = radial_surface({
+        { id = "a", action = "alpha" },
+        { id = "b", action = "beta" },
+    }), radial.new_pointer()
+    check(radial.press(pointer, wheel, 71, 50).consumed)
+    wheel.pass_through = true
+    local release = radial.release(pointer, wheel, 71, 50)
+    check(release.consumed and not release.clicked)
+end)
+
+test("replaced_radial_segment_consumes_release_without_clicking", function()
+    local wheel, pointer = radial_surface({
+        { id = "a", action = "alpha" },
+        { id = "b", action = "beta" },
+    }), radial.new_pointer()
+    check(radial.press(pointer, wheel, 71, 50).target == "a")
+    wheel.segments = radial.layout({
+        { id = "b", action = "beta" },
+        { id = "c", action = "gamma" },
+    }, 50, 50, 10, 30, -math.pi / 2, math.pi / 12)
+    local release = radial.release(pointer, wheel, 71, 50)
+    check(release.consumed and not release.clicked and release.action == nil)
 end)
 
 test("nil_is_a_cacheable_value", function()

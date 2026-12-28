@@ -53,7 +53,7 @@ Use this skill when a Lua UI needs to become easier to reason about, safer to ex
 - Prefer small pure functions for geometry, constraints, navigation, and view decisions (snapshot + time -> labels, actions, reasons).
 - Return explicit results such as `{ consumed = true, clicked = false }`; do not hide control flow in callbacks or globals.
 - Separate **model state** (the user's data), **UI state** (focus, page, scroll, compact mode), and **render data** (rectangles, colors, draw commands). Do not save game/app state into UI preferences.
-- Give every host resource exactly one owner. Create once, retain handles, update values and visibility, delete exactly once, and clear references. Avoid duplicate event registration on reopen.
+- Give every logical resource exactly one owner. A widget owns its logical resource IDs and requests release during teardown; the renderer adapter owns native handles, shared-resource reference counts, host writes, and actual destruction. Create once, update values and visibility, release exactly once, and clear references. Avoid duplicate event registration on reopen.
 - Rebind a callback only when its action key changes, not on every refresh.
 - Separate user visibility preference from temporary suppression (loading, cutscene, zoning). Hidden UIs do no expensive reads and intercept no new input.
 - Wrap UI entry points in an error boundary (`pcall`/`xpcall`): report once, stop the repeating failure, clean up partial resources, keep core logic working, and offer a tested reset.
