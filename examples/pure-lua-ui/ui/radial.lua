@@ -51,6 +51,7 @@ function M.layout(items, x, y, inner_radius, outer_radius, start_angle, gap)
             outer_radius = outer_radius,
             start_angle = a0,
             end_angle = a1,
+            full_turn = #items == 1 and gap == 0,
         }
     end
     return segments
@@ -62,7 +63,8 @@ function M.hit(segments, x, y)
         local d2 = distance_squared(segment, x, y)
         if d2 >= segment.inner_radius * segment.inner_radius
             and d2 < segment.outer_radius * segment.outer_radius
-            and angle_between(atan2(y - segment.y, x - segment.x), segment.start_angle, segment.end_angle) then
+            and (segment.full_turn
+                or angle_between(atan2(y - segment.y, x - segment.x), segment.start_angle, segment.end_angle)) then
             return segment
         end
     end
@@ -70,7 +72,9 @@ end
 
 -- Pointer capture for a radial surface. Interactive surfaces claim their
 -- whole outer circle, including gaps. Passive surfaces do not claim presses,
--- but an already-owned release remains consumed by the original owner.
+-- but an already-owned release remains consumed by the original owner. Call
+-- cancel when transitioning an existing wheel into passive mode so a later
+-- unlock cannot revive a stale action.
 function M.new_pointer()
     return { owners = {} }
 end
@@ -91,6 +95,10 @@ function M.press(pointer, wheel, x, y, button)
         cancelled = false,
     }
     return { consumed = true, target = target and target.id, button = button }
+end
+
+function M.cancel(pointer)
+    for _, owner in pairs(pointer.owners) do owner.cancelled = true end
 end
 
 local function find(segments, id)

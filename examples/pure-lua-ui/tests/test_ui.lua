@@ -249,6 +249,31 @@ test("replaced_radial_segment_consumes_release_without_clicking", function()
     check(release.consumed and not release.clicked and release.action == nil)
 end)
 
+test("single_item_radial_can_be_selected_across_a_full_turn", function()
+    local wheel, pointer = {
+        x = 50, y = 50, outer_radius = 30,
+        segments = radial.layout({
+            { id = "only", action = "solo" },
+        }, 50, 50, 10, 30),
+    }, radial.new_pointer()
+    check(radial.press(pointer, wheel, 71, 50).target == "only")
+    local release = radial.release(pointer, wheel, 71, 50)
+    check(release.consumed and release.clicked and release.action == "solo")
+end)
+
+test("radial_lock_unlock_cancels_owned_action", function()
+    local wheel, pointer = radial_surface({
+        { id = "a", action = "alpha" },
+        { id = "b", action = "beta" },
+    }), radial.new_pointer()
+    check(radial.press(pointer, wheel, 71, 50).target == "a")
+    wheel.pass_through = true
+    radial.cancel(pointer)
+    wheel.pass_through = false
+    local release = radial.release(pointer, wheel, 71, 50)
+    check(release.consumed and not release.clicked and release.action == nil)
+end)
+
 test("nil_is_a_cacheable_value", function()
     local writes = {}
     local c = cache.new(function(_, _, v) writes[#writes + 1] = v == nil and "nil" or v end)
