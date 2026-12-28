@@ -208,9 +208,9 @@ test("interactive_radial_gap_is_consumed_without_selecting", function()
         { id = "a", action = "alpha" },
         { id = "b", action = "beta" },
     }), radial.new_pointer()
-    local gap = radial.press(pointer, wheel, 50, 20)
+    local gap = radial.press(pointer, wheel, 50, 21)
     check(gap.consumed and gap.target == nil, "interactive wheel must own its gap")
-    local release = radial.release(pointer, wheel, 50, 20)
+    local release = radial.release(pointer, wheel, 50, 21)
     check(release.consumed and not release.clicked, "gap must not activate a segment")
 end)
 
