@@ -88,6 +88,8 @@ For a wheel, segmented selector, icon rail, or other compound control:
 
 The same rule applies to grids and icon strips: the rectangles or segments that are painted are the only actionable targets.
 
+If a requested gap is at least one slot's angular span, mark that segment collapsed and non-actionable; never normalize a negative span into a wrapped segment. Clamp negative gaps to zero or reject them at the layout boundary.
+
 ### Dense panels and feedback
 
 Use a stable shell for settings, dashboards, inspectors, and configuration-heavy tools:

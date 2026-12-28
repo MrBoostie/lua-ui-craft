@@ -274,6 +274,30 @@ test("radial_lock_unlock_cancels_owned_action", function()
     check(release.consumed and not release.clicked and release.action == nil)
 end)
 
+test("oversized_radial_gap_disables_collapsed_segments", function()
+    local segments = radial.layout({
+        { id = "a", action = "alpha" },
+        { id = "b", action = "beta" },
+    }, 50, 50, 10, 30, -math.pi / 2, math.pi)
+    check(segments[1].disabled and segments[2].disabled)
+    check(radial.hit(segments, 71, 50) == nil)
+    check(radial.hit(segments, 50, 71) == nil)
+end)
+
+test("cancelled_radial_release_survives_teardown", function()
+    local wheel, pointer = radial_surface({
+        { id = "a", action = "alpha" },
+        { id = "b", action = "beta" },
+    }), radial.new_pointer()
+    check(radial.press(pointer, wheel, 71, 50).target == "a")
+    radial.cancel(pointer)
+    wheel.hidden = true
+    wheel.segments = nil
+    local release = radial.release(pointer, wheel, 71, 50)
+    check(release.consumed and not release.clicked and release.action == nil)
+    check(not radial.release(pointer, wheel, 71, 50).consumed, "capture must be cleared")
+end)
+
 test("nil_is_a_cacheable_value", function()
     local writes = {}
     local c = cache.new(function(_, _, v) writes[#writes + 1] = v == nil and "nil" or v end)

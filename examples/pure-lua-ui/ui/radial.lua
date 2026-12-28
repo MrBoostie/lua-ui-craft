@@ -36,11 +36,13 @@ end
 -- angular gap in radians on each side of a segment.
 function M.layout(items, x, y, inner_radius, outer_radius, start_angle, gap)
     local segments = {}
+    if #items == 0 then return segments end
     local step = tau / #items
     start_angle = start_angle or -pi / 2
-    gap = gap or 0
+    gap = math.max(0, gap or 0)
     for i = 1, #items do
         local item = items[i]
+        local collapsed = gap >= step
         local a0 = start_angle + (i - 1) * step + gap / 2
         local a1 = start_angle + i * step - gap / 2
         segments[i] = {
@@ -49,9 +51,10 @@ function M.layout(items, x, y, inner_radius, outer_radius, start_angle, gap)
             x = x, y = y,
             inner_radius = inner_radius,
             outer_radius = outer_radius,
-            start_angle = a0,
-            end_angle = a1,
-            full_turn = #items == 1 and gap == 0,
+            start_angle = collapsed and nil or a0,
+            end_angle = collapsed and nil or a1,
+            disabled = collapsed,
+            full_turn = not collapsed and #items == 1 and gap == 0,
         }
     end
     return segments
@@ -61,7 +64,8 @@ function M.hit(segments, x, y)
     for i = 1, #segments do
         local segment = segments[i]
         local d2 = distance_squared(segment, x, y)
-        if d2 >= segment.inner_radius * segment.inner_radius
+        if not segment.disabled
+            and d2 >= segment.inner_radius * segment.inner_radius
             and d2 < segment.outer_radius * segment.outer_radius
             and (segment.full_turn
                 or angle_between(atan2(y - segment.y, x - segment.x), segment.start_angle, segment.end_angle)) then
@@ -112,6 +116,9 @@ function M.release(pointer, wheel, x, y, button)
     local owner = pointer.owners[button]
     if not owner then return { consumed = false, clicked = false, button = button } end
     pointer.owners[button] = nil
+    if owner.cancelled then
+        return { consumed = true, clicked = false, button = button }
+    end
     local current = owner.id and not owner.cancelled and find(wheel.segments, owner.id)
     local target = M.hit(wheel.segments, x, y)
     local clicked = current ~= nil
