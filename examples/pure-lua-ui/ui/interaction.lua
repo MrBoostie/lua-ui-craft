@@ -10,12 +10,6 @@ function M.new_pointer()
     return { owners = {} }
 end
 
-local function find(controls, id)
-    for i = 1, #controls do
-        if controls[i].id == id then return controls[i] end
-    end
-end
-
 local function hit(controls, x, y)
     -- controls are ordered topmost first
     for i = 1, #controls do
@@ -33,7 +27,7 @@ function M.press(pointer, surface, x, y, button)
     pointer.owners[button] = {
         id = target and target.id,
         action = target and target.action,
-        cancelled = false,
+        cancelled = target ~= nil and not not target.disabled,
     }
     return { consumed = true, target = target and target.id, button = button }
 end
@@ -44,11 +38,14 @@ function M.release(pointer, surface, x, y, button)
     if not owner then return { consumed = false, clicked = false, button = button } end
     pointer.owners[button] = nil
 
-    local c = owner.id and not owner.cancelled and find(surface.controls, owner.id)
-    local clicked = c ~= nil and c ~= false
-        and not surface.hidden and not surface.pass_through and not c.hidden and not c.disabled
-        and c.action ~= nil and c.action == owner.action
-        and layout.contains(c, x, y)
+    -- Re-hit the current clipped stack. Finding the old ID alone would
+    -- activate through a popup or outside a scrolled viewport.
+    local c
+    if not owner.cancelled and owner.id ~= nil and owner.action ~= nil
+        and not surface.hidden and not surface.pass_through and layout.contains(surface, x, y) then
+        c = hit(surface.controls, x, y)
+    end
+    local clicked = c ~= nil and not c.disabled and c.id == owner.id and c.action == owner.action
     return {
         consumed = true, clicked = clicked, button = button,
         action = clicked and c.action or nil,

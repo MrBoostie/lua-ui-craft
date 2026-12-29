@@ -33,7 +33,7 @@ local function distance_squared(wheel, x, y)
 end
 
 -- Build paint and hit-test geometry from the same segments. `gap` is an
--- angular gap in radians on each side of a segment.
+-- total angular gap in radians, split equally between adjacent segments.
 function M.layout(items, x, y, inner_radius, outer_radius, start_angle, gap)
     local segments = {}
     if #items == 0 then return segments end
@@ -43,17 +43,20 @@ function M.layout(items, x, y, inner_radius, outer_radius, start_angle, gap)
     for i = 1, #items do
         local item = items[i]
         local collapsed = gap >= step
-        local a0 = start_angle + (i - 1) * step + gap / 2
-        local a1 = start_angle + i * step - gap / 2
+        local a0, a1
+        if not collapsed then
+            a0 = start_angle + (i - 1) * step + gap / 2
+            a1 = start_angle + i * step - gap / 2
+        end
         segments[i] = {
             id = item.id,
             action = item.action,
             x = x, y = y,
             inner_radius = inner_radius,
             outer_radius = outer_radius,
-            start_angle = collapsed and nil or a0,
-            end_angle = collapsed and nil or a1,
-            disabled = collapsed,
+            start_angle = a0,
+            end_angle = a1,
+            disabled = collapsed or not not item.disabled,
             full_turn = not collapsed and #items == 1 and gap == 0,
         }
     end
@@ -105,30 +108,20 @@ function M.cancel(pointer)
     for _, owner in pairs(pointer.owners) do owner.cancelled = true end
 end
 
-local function find(segments, id)
-    for i = 1, #segments do
-        if segments[i].id == id then return segments[i] end
-    end
-end
-
 function M.release(pointer, wheel, x, y, button)
     button = button or 1
     local owner = pointer.owners[button]
     if not owner then return { consumed = false, clicked = false, button = button } end
     pointer.owners[button] = nil
-    if owner.cancelled then
+    if owner.cancelled or owner.id == nil or owner.action == nil
+        or wheel.hidden or wheel.pass_through or not wheel_contains(wheel, x, y) then
         return { consumed = true, clicked = false, button = button }
     end
-    local current = owner.id and not owner.cancelled and find(wheel.segments, owner.id)
     local target = M.hit(wheel.segments, x, y)
-    local clicked = current ~= nil
-        and not wheel.hidden and not wheel.pass_through and not owner.cancelled
-        and current.action ~= nil and current.action == owner.action
-        and target ~= nil and target.id == owner.id
-        and target.action == owner.action
+    local clicked = target ~= nil and target.id == owner.id and target.action == owner.action
     return {
         consumed = true, clicked = clicked, button = button,
-        action = clicked and current.action or nil,
+        action = clicked and target.action or nil,
     }
 end
 

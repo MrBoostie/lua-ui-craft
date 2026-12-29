@@ -19,8 +19,11 @@ function M.set(cache, id, prop, value)
     local stored = value
     if stored == nil then stored = NIL end
     if props[prop] == stored then return false end
-    props[prop] = stored
+    -- The adapter raises on failure. A partial write makes even the old
+    -- value uncertain; leave it unknown until a write returns successfully.
+    props[prop] = nil
     cache.sink(id, prop, value)
+    props[prop] = stored
     return true
 end
 
