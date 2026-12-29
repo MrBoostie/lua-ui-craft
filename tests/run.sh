@@ -8,3 +8,4 @@ command -v "$lua_bin" >/dev/null 2>&1 || {
   exit 1
 }
 "$lua_bin" tests/test_ui.lua
+"$lua_bin" tests/work.lua

@@ -375,6 +375,8 @@ test("nil_is_a_cacheable_value", function()
     check(#writes == 3 and writes[3] == "nil", "clearing to nil is written")
 end)
 
+require("tests.viewport")(test, check)
+
 if failures > 0 then
     error(failures .. " of " .. count .. " tests failed", 0)
 end
