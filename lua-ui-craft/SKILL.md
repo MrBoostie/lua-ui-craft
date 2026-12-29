@@ -7,6 +7,18 @@ description: Build, review, rewrite, or debug Lua/Luau user interfaces with clea
 
 Use this skill when a Lua UI needs to become easier to reason about, safer to extend, or cheaper to run. Keep the UI framework-agnostic until the host's actual constraints are known; the host adapter should be the only place that knows about Love2D, a game addon API, ImGui, a retained widget toolkit, or a bespoke renderer.
 
+## Start with the failure
+
+For a bug or review, capture the smallest event sequence that distinguishes the broken behavior from the intended one. Replay it before and after the change. For a new UI, start with one complete task including failure and recovery. Pick the relevant reference, not every file:
+
+| Symptom or task | First check |
+| --- | --- |
+| Wrong row fires, popup leaks clicks, scrolling stalls | [Replay the press and bound the list work](references/field-guide.md#wrong-row-or-click-through) |
+| Stale result after retry, zoning or reopening | [Replay out-of-order replies](references/field-guide.md#late-replies) |
+| Missing paint after an error, host calls every frame | [Trace one property](references/field-guide.md#missing-or-repeated-writes) |
+| Architecture, scaling, focus, migration | [Engineering patterns](references/patterns.md) |
+| Artwork, layered gauges, preview mode, planning grids | [Graphical HUDs](references/graphical-huds.md) |
+
 ## Workflow
 
 1. **Read before designing.** Read the target project's entry point, command handler, settings, existing UI, and tests. Prefer the project's existing renderer and widget code over introducing a new one. If several copies of a widget library exist, compare them before porting a control.
@@ -28,7 +40,7 @@ Use this skill when a Lua UI needs to become easier to reason about, safer to ex
 ## Input ownership
 
 - An interactive surface **claims presses even on blank space** to prevent accidental world clicks. Skip explicitly passive, click-through overlays when routing new presses and wheel events. When switching to passive mode, cancel pending actions and keep ownership of any releases still owed.
-- An owned press creates two obligations: **consume the matching release** even if the UI was hidden or destroyed in between, and **fire only if it is still the same action** — same visible, enabled control, pointer still inside, action key unchanged. Capture `{id, action}` at press time and compare at release.
+- An owned press creates two obligations: **consume the matching release** even after teardown, and **fire only for the same action**. Arm only an enabled target. Capture `{id, action}` by value, then hit-test the current topmost target inside the current clip at release. Looking up the original ID is not a hit test.
 - A release whose press happened elsewhere belongs to the original recipient. Pair each mouse button independently.
 - With overlapping windows, route new presses to the topmost eligible window and releases to the press owner.
 - When a control can change meaning (Start becomes Stop), make sure a double-click cannot invoke the replacement.
@@ -76,7 +88,7 @@ Use this skill when a Lua UI needs to become easier to reason about, safer to ex
 
 Before calling a UI “fast,” inspect:
 
-- host writes on an unchanged settled frame (target: zero);
+- redundant property writes on an unchanged retained frame (target: zero); immediate hosts still need draw submission;
 - allocations and temporary strings per frame;
 - layout invalidation frequency and repeated text measurement;
 - number and ordering of draw calls, state changes, and clip changes;
@@ -90,7 +102,7 @@ Do not cargo-cult immediate or retained mode. The right question is whether the 
 
 ## Testing
 
-Start with the dependency-free example in `examples/pure-lua-ui/` (layout, gauge geometry, half-open hit testing, press/release capture, write cache). Keep the same shape in a real project:
+The installed skill includes [a standalone replay](scripts/replay.lua) for asynchronous reads. Run `lua scripts/replay.lua` from the skill directory or adapt the traces to the project's test runner. The full repository also has `examples/pure-lua-ui/` and `tests/run.sh`; do not assume those exist in a skill-only install. Keep the same shape in a real project:
 
 ```lua
 local p, s = interaction.new_pointer(), surface()
@@ -103,8 +115,4 @@ Name tests after observable rules: `disabled_control_never_clicks`, `hidden_mid_
 
 Offline tests cannot prove real font spacing, draw order, contrast, input alignment, or camera behavior. When done, report the tests run, the in-host checks still pending, and how to reopen or reset the UI.
 
-## Reference routing
-
-Read [graphical-huds.md](references/graphical-huds.md) for resizable skins, layered gauges, icon strips, HUD placement and preview modes, or grids that turn status into a plan.
-
-Read [patterns.md](references/patterns.md) when choosing a UI model, designing invalidation, scaling geometry, scrolling, restoring focus, rewriting an existing UI, or reviewing performance. Inspect the runnable example for a concrete pure-Lua contract. The repository README records the external projects and documentation used while shaping this skill; link any additional source you learn from in the README of the project being built.
+For review findings, cite the location, trigger, observed outcome and smallest regression test. Separate reproduced failures from risks. For performance claims, name the workload, baseline, counter and what was not measured. Record external sources that informed the work in the project's README.

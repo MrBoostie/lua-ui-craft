@@ -7,8 +7,8 @@ Thanks for helping make Lua UI work less haunted.
 - Keep the skill framework-agnostic unless a host-specific detail is explicitly isolated as an adapter example.
 - Prefer a small, testable rule over a broad slogan.
 - Add or update a dependency-free example when changing behavior guidance.
-- Run `python3 /home/openclaw/.openclaw/agents/main/agent/codex-home/skills/.system/skill-creator/scripts/quick_validate.py lua-ui-craft` from the repository root.
-- Run `LUA_BIN=lua5.4 ./tests/run.sh` when a Lua interpreter is available.
+- From the repository root, run `python3 "$SKILL_CREATOR/scripts/quick_validate.py" lua-ui-craft` with `SKILL_CREATOR` pointing to your local [skill-creator](https://github.com/openai/skills/tree/main/skills/.system/skill-creator) directory. Its validator needs PyYAML.
+- Run `LUA_BIN=lua5.1 ./tests/run.sh` and `LUA_BIN=lua5.4 ./tests/run.sh` with the interpreters available to you. If editing the installed replay, also run it with only the `lua-ui-craft/` directory present.
 - Add every external source that materially influenced the change to the README references.
 
 ## Pull requests
