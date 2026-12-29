@@ -41,6 +41,16 @@ Example prompt:
 Use $lua-ui-craft to refactor this Lua HUD so input routing is explicit, rows keep focus when sorted, and layout can be tested without the game client.
 ```
 
+## Debug by symptom
+
+Start with the [field guide](lua-ui-craft/references/field-guide.md) if a recycled row fires the wrong command, a late response replaces newer data, or a failed renderer write never recovers. The installed skill includes a [standalone replay](lua-ui-craft/scripts/replay.lua) for out-of-order refreshes, timeouts and profile switches. From inside the copied skill directory:
+
+```sh
+lua scripts/replay.lua
+```
+
+The replay uses synthetic completions. Substitute your panel's functions to test the same sequences without a client or sleeps.
+
 ## Runnable contract example
 
 [`examples/pure-lua-ui/`](examples/pure-lua-ui/) is deliberately tiny and host-independent. It demonstrates deterministic layout, half-open hit testing, clamping, pointer capture across visibility and click-through changes, and a write cache for unchanged frames. [`gauge.lua`](examples/pure-lua-ui/ui/gauge.lua) turns counts and single-hit thresholds into display states and pixel widths, then splits a bar into caps and a center.
@@ -49,7 +59,9 @@ Use $lua-ui-craft to refactor this Lua HUD so input routing is explicit, rows ke
 LUA_BIN=lua5.4 ./tests/run.sh
 ```
 
-The example is a contract specimen, not a new UI framework. The CI matrix runs it on Lua 5.1 and 5.4.
+Run the above from the repository root. The CI matrix runs the contracts, list comparison and standalone replay on Lua 5.1 and 5.4. No widget library or host required.
+
+The [viewport example](examples/pure-lua-ui/ui/viewport.lua) keeps capture on the domain ID while reusing visible controls. The [work comparison](examples/pure-lua-ui/tests/work.lua) checks visible IDs, labels and positions against a full scan over 120 scroll frames. For 10,000 rows, 20-pixel pitch and a 400-pixel viewport, it compares 1,200,000 reference visits with 2,514 windowed bindings. Replaying the final text properties makes zero additional writes. These are operation counts for a synthetic workload, not timings or an end-to-end speedup.
 
 ## The frame boundary
 
@@ -107,7 +119,9 @@ lua-ui-craft/
 ├── lua-ui-craft/             # installable agent skill
 │   ├── SKILL.md              # workflow and guardrails
 │   ├── agents/openai.yaml    # UI metadata
+│   ├── scripts/replay.lua    # standalone asynchronous read traces
 │   └── references/
+│       ├── field-guide.md
 │       ├── patterns.md
 │       └── graphical-huds.md
 ├── examples/pure-lua-ui/     # framework-free Lua contract example

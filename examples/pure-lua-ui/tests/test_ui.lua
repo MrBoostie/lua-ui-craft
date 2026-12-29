@@ -146,6 +146,39 @@ test("disabled_control_never_clicks", function()
     check(not interaction.release(p, s, 5, 5).clicked)
 end)
 
+test("enabling_a_held_button_does_not_arm_it", function()
+    local s, p = surface(), interaction.new_pointer()
+    s.controls[1].disabled = true
+    check(interaction.press(p, s, 5, 5).consumed)
+    s.controls[1].disabled = false
+    local r = interaction.release(p, s, 5, 5)
+    check(r.consumed and not r.clicked and r.action == nil)
+end)
+
+test("a_new_topmost_control_blocks_release_even_when_disabled", function()
+    local s, p = surface(), interaction.new_pointer()
+    interaction.press(p, s, 5, 5)
+    table.insert(s.controls, 1, { id = "cover", x = 0, y = 0, width = 10, height = 10, disabled = true })
+    local r = interaction.release(p, s, 5, 5)
+    check(r.consumed and not r.clicked)
+    check(not interaction.release(p, s, 5, 5).consumed)
+end)
+
+test("a_clipped_part_of_a_row_cannot_activate", function()
+    local s, p = surface(), interaction.new_pointer()
+    s.height = 10
+    interaction.press(p, s, 5, 5)
+    local r = interaction.release(p, s, 5, 10)
+    check(r.consumed and not r.clicked)
+end)
+
+test("rebuilding_the_same_visible_action_preserves_a_click", function()
+    local s, p = surface(), interaction.new_pointer()
+    interaction.press(p, s, 5, 5)
+    s.controls = surface().controls
+    check(interaction.release(p, s, 5, 5).clicked)
+end)
+
 test("hidden_mid_press_still_consumes_release", function()
     local s, p = surface(), interaction.new_pointer()
     interaction.press(p, s, 5, 5)
@@ -298,6 +331,38 @@ test("cancelled_radial_release_survives_teardown", function()
     check(not radial.release(pointer, wheel, 71, 50).consumed, "capture must be cleared")
 end)
 
+test("disabled_radial_items_are_not_actionable", function()
+    local items = { { id = "a", action = "alpha", disabled = true } }
+    local wheel, p = radial_surface(items), radial.new_pointer()
+    local press = radial.press(p, wheel, 71, 50)
+    check(press.consumed and press.target == nil)
+    items[1].disabled = false
+    wheel.segments = radial_surface(items).segments
+    local r = radial.release(p, wheel, 71, 50)
+    check(r.consumed and not r.clicked)
+    radial.press(p, wheel, 71, 50)
+    items[1].disabled = true
+    wheel.segments = radial_surface(items).segments
+    check(not radial.release(p, wheel, 71, 50).clicked)
+end)
+
+test("collapsed_segments_do_not_export_inverted_paint_angles", function()
+    local segment = radial.layout({ { id = "only" } }, 0, 0, 10, 30, 0, 7)[1]
+    check(segment.disabled and segment.start_angle == nil and segment.end_angle == nil)
+end)
+
+test("a_failed_host_write_is_retried_then_cached", function()
+    local calls = 0
+    local c = cache.new(function()
+        calls = calls + 1
+        if calls == 2 then error("renderer unavailable") end
+    end)
+    check(cache.set(c, "status", "visible", true))
+    check(not pcall(cache.set, c, "status", "visible", false))
+    check(cache.set(c, "status", "visible", false))
+    check(not cache.set(c, "status", "visible", false) and calls == 3)
+end)
+
 test("nil_is_a_cacheable_value", function()
     local writes = {}
     local c = cache.new(function(_, _, v) writes[#writes + 1] = v == nil and "nil" or v end)
@@ -309,6 +374,8 @@ test("nil_is_a_cacheable_value", function()
     cache.set(c, "status", "icon", nil)
     check(#writes == 3 and writes[3] == "nil", "clearing to nil is written")
 end)
+
+require("tests.viewport")(test, check)
 
 if failures > 0 then
     error(failures .. " of " .. count .. " tests failed", 0)

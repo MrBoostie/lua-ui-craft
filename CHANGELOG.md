@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Add symptom-based diagnosis and a standalone replay for asynchronous read races to the installed skill.
+- Demonstrate bounded row binding, identity-based scroll restoration and an output-checked full-scan comparison.
+- Prevent activation through clips, overlaps and disabled targets. Omit collapsed radial angles and retry failed renderer writes.
+
 ## [0.1.0] - 2026-12-23
 
 Initial public release.

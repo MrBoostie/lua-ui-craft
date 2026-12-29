@@ -106,7 +106,7 @@ Use actionable hit targets as focus targets, keyed by identity (domain ID + acti
 
 ## Large lists
 
-Compute the visible index range from scroll offset and viewport height, then bind/reuse row views. Preserve row state by domain ID, not visible index. Test a reorder while a row has focus and a scroll while a drag is active.
+Compute the visible index range from scroll offset and viewport height, then bind/reuse row views. Preserve row state by domain ID, not visible index. Test a reorder while a row has focus and a scroll while a drag is active. See [Bound list work](field-guide.md#bound-list-work) for the formulas and anchor policy.
 
 ## Lifecycle
 
@@ -136,4 +136,4 @@ In the real host, check font spacing, draw order, contrast against light and dar
 
 ## Adapter contract
 
-A minimal renderer often needs only `rect`, `text`, `line`, `clip_push`, and `clip_pop` (or create/update/delete for retained hosts); a minimal input snapshot needs pointer position/buttons, text input, key transitions, and wheel delta, plus a way to report whether each event was consumed. Keep optional capabilities discoverable rather than branching through every widget. Put a write cache between the core and a retained host so identical frames cost nothing.
+A minimal renderer often needs only `rect`, `text`, `line`, `clip_push`, and `clip_pop` (or create/update/delete for retained hosts); a minimal input snapshot needs pointer position/buttons, text input, key transitions, and wheel delta, plus a way to report whether each event was consumed. Keep optional capabilities discoverable rather than branching through every widget. [Cache successful retained writes](field-guide.md#missing-or-repeated-writes) to avoid redundant setters. Comparing values, computing layout and submitting immediate draws still cost time.
