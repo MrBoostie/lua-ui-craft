@@ -30,7 +30,10 @@ function M.bind(surface, rows, pitch, scroll)
         used = used + 1
         local row, c = rows[i], controls[used] or {}
         c.x, c.y = surface.x, surface.y + (i - 1) * pitch - offset
-        c.width, c.height = surface.width, pitch
+        -- Use the next row's top so fractional pitches share the same edge.
+        local bottom = surface.y + i * pitch - offset
+        c.width, c.height = surface.width, bottom - c.y
+        c.hidden = row.hidden
         c.id, c.action, c.disabled, c.label = row.id, row.action, row.disabled, row.label
         controls[used] = c
     end

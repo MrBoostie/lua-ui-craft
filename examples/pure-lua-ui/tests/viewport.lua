@@ -36,6 +36,33 @@ return function(test, check)
         check(not pcall(viewport.index, { { id = 1 }, { id = 1 } }))
     end)
 
+    test("fractional_pitch_shared_edge_belongs_to_the_next_row", function()
+        local s = { x = 0, y = 0, width = 80, height = 100, controls = {} }
+        local p = interaction.new_pointer()
+        viewport.bind(s, rows(11), 12.8, 33)
+        local press = interaction.press(p, s, 1, 31)
+        local release = interaction.release(p, s, 1, 31)
+        check(press.target == 6 and release.clicked)
+    end)
+
+    test("recycled_slot_takes_visibility_from_the_current_row", function()
+        local s, data, p = panel(), rows(2), interaction.new_pointer()
+        data[1].hidden = true
+        viewport.bind(s, data, 20, 0)
+        local slot = s.controls[1]
+        local press = interaction.press(p, s, 12, 21)
+        local release = interaction.release(p, s, 12, 21)
+        check(press.consumed and press.target == nil)
+        check(release.consumed and not release.clicked)
+
+        viewport.bind(s, data, 20, 20)
+        check(s.controls[1] == slot and slot.id == 2 and slot.hidden == nil)
+        press = interaction.press(p, s, 12, 21)
+        release = interaction.release(p, s, 12, 21)
+        check(press.consumed and press.target == 2)
+        check(release.consumed and release.clicked)
+    end)
+
     test("scroll_recycles_the_slot_not_the_press", function()
         local s, data, p = panel(), rows(10), interaction.new_pointer()
         viewport.bind(s, data, 10, 0)
